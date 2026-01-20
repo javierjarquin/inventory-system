@@ -1,0 +1,13 @@
+node_modules
+.pnpm-store
+.DS_Store
+dist
+coverage
+.env
+apps/api/node_modules
+apps/mobile/node_modules
+apps/api/dist
+apps/mobile/.expo
+apps/mobile/.expo-shared
+apps/mobile/android
+apps/mobile/ios
