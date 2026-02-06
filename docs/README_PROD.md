@@ -86,7 +86,7 @@ Si prefieres Render, usa el enfoque con Dockerfile.
 
 ### 2.2 Configuración del servicio
 - **Environment**: Docker
-- **Dockerfile Path**: `apps/api/Dockerfile`
+- **Dockerfile Path**: `Dockerfile`
 - **Build Command**: (automático, usa Dockerfile)
 - **Start Command**: (automático, usa Dockerfile)
 

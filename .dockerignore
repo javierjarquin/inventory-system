@@ -1,0 +1,50 @@
+# Dependencies
+node_modules
+apps/*/node_modules
+
+# Git
+.git
+.gitignore
+
+# Docs
+docs
+*.md
+!README.md
+
+# IDE
+.vscode
+.idea
+*.swp
+*.swo
+
+# Env files (se configuran en Railway/Render)
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+logs
+
+# Testing
+coverage
+.nyc_output
+apps/*/test
+apps/api/test
+
+# Build outputs temporales
+dist
+build
+.next
+.expo
+.expo-shared
+
+# Mobile app (no se necesita en la imagen del API)
+apps/mobile
+
+# Infra
+infra
+
+# OS
+.DS_Store
+Thumbs.db
