@@ -17,7 +17,9 @@ export class StockController {
 
   @Get(':productId')
   @ApiOperation({ summary: 'Get stock for a single product' })
-  async getProductStock(@Param('productId', new ParseUUIDPipe()) productId: string) {
+  async getProductStock(
+    @Param('productId', new ParseUUIDPipe()) productId: string,
+  ) {
     const stock = await this.stockService.getStockForProduct(productId);
     return buildResponse(stock);
   }

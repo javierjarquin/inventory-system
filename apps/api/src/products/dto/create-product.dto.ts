@@ -1,4 +1,10 @@
-import { IsBoolean, IsEnum, IsOptional, IsString, MaxLength } from 'class-validator';
+import {
+  IsBoolean,
+  IsEnum,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from 'class-validator';
 import { ProductUnit } from './product-unit.enum';
 
 export class CreateProductDto {
@@ -14,6 +20,10 @@ export class CreateProductDto {
   @IsOptional()
   @IsEnum(ProductUnit)
   unit?: ProductUnit;
+
+  @IsOptional()
+  @IsString()
+  photoUrl?: string;
 
   @IsOptional()
   @IsBoolean()

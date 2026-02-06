@@ -1,7 +1,7 @@
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Image, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { fetchStock } from '../api/stock';
 import { StockRecord } from '../api/types';
@@ -36,7 +36,10 @@ export const StockDashboardScreen = () => {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>Inventario global</Text>
+        <View style={styles.titleRow}>
+          <Image source={require('../../assets/icon.png')} style={styles.logo} />
+          <Text style={styles.title}>Stock</Text>
+        </View>
         <Text style={styles.subtitle}>Toca un producto para ver su kardex</Text>
       </View>
 
@@ -73,11 +76,20 @@ export const StockDashboardScreen = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8fafc',
+    backgroundColor: '#FDFDFD',
     paddingHorizontal: 16,
   },
   header: {
     paddingVertical: 16,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  logo: {
+    width: 45,
+    height: 45,
+    marginRight: 8,
   },
   title: {
     fontSize: 24,

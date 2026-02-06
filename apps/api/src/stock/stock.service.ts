@@ -20,7 +20,10 @@ type TransactionClient = Prisma.TransactionClient;
 export class StockService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async getStockValue(productId: string, tx?: TransactionClient): Promise<number> {
+  async getStockValue(
+    productId: string,
+    tx?: TransactionClient,
+  ): Promise<number> {
     const client = tx ?? this.prisma;
 
     const [inAgg, outAgg, adjustAgg] = await Promise.all([

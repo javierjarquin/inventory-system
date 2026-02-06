@@ -1,4 +1,9 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { MovementType } from '@prisma/client';
 import { ERROR_MESSAGES } from '../common/constants/messages';
 import { PrismaService } from '../prisma/prisma.service';
@@ -17,14 +22,19 @@ export class MovementsService {
     this.validateQuantity(dto);
 
     return this.prisma.$transaction(async (tx) => {
-      const product = await tx.product.findUnique({ where: { id: dto.productId } });
+      const product = await tx.product.findUnique({
+        where: { id: dto.productId },
+      });
       if (!product) {
         throw new NotFoundException(ERROR_MESSAGES.PRODUCT_NOT_FOUND);
       }
 
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${dto.productId}))`;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${dto.productId}))`;
 
-      const currentStock = await this.stockService.getStockValue(dto.productId, tx);
+      const currentStock = await this.stockService.getStockValue(
+        dto.productId,
+        tx,
+      );
       const delta = this.calculateDelta(dto);
       const nextStock = currentStock + delta;
 
@@ -50,7 +60,9 @@ export class MovementsService {
   }
 
   async listByProduct(dto: ListMovementsDto) {
-    const product = await this.prisma.product.findUnique({ where: { id: dto.productId } });
+    const product = await this.prisma.product.findUnique({
+      where: { id: dto.productId },
+    });
     if (!product) {
       throw new NotFoundException(ERROR_MESSAGES.PRODUCT_NOT_FOUND);
     }
@@ -62,7 +74,9 @@ export class MovementsService {
         skip: dto.offset,
         take: dto.limit,
       }),
-      this.prisma.inventoryMovement.count({ where: { productId: dto.productId } }),
+      this.prisma.inventoryMovement.count({
+        where: { productId: dto.productId },
+      }),
     ]);
 
     return { items, total };

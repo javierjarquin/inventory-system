@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { MovementsModule } from './movements/movements.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { ProductsModule } from './products/products.module';
+import { RentalsModule } from './rentals/rentals.module';
 import { StockModule } from './stock/stock.module';
 
 @Module({
@@ -11,6 +12,7 @@ import { StockModule } from './stock/stock.module';
     PrismaModule,
     ProductsModule,
     MovementsModule,
+    RentalsModule,
     StockModule,
   ],
 })

@@ -5,6 +5,7 @@ export interface CreateProductPayload {
   name: string;
   sku?: string;
   unit?: string;
+  photoUrl?: string;
 }
 
 export const fetchProducts = async (): Promise<Product[]> => {

@@ -69,7 +69,7 @@ export const ProductMovementsScreen: React.FC<Props> = ({ route }) => {
   const renderItem = ({ item }: { item: InventoryMovement }) => (
     <View style={styles.card}>
       <View style={styles.cardHeader}>
-        <Text style={[styles.type, getTypeStyle(item.type)]}>{item.type}</Text>
+        <Text style={[styles.type, getTypeStyle(item.type)]}>{item.type === 'IN' ? 'Entrada' : item.type === 'OUT' ? 'Salida' : 'Ajuste'}</Text>
         <Text style={styles.date}>{new Date(item.createdAt).toLocaleString()}</Text>
       </View>
       <Text style={styles.quantity}>{item.quantity}</Text>

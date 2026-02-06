@@ -62,6 +62,7 @@ Monorepo para administrar el inventario de renta de sillas y mesas. Incluye una 
 2. Ejecuta Expo:
    ```bash
    corepack pnpm --filter mobile start
+   corepack pnpm --filter mobile start --tunnel
    ```
 3. Principales pantallas:
    - **Stock Dashboard**: inventario global y acceso rápido al kardex por producto.

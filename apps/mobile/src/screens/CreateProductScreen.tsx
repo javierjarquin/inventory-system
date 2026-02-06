@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { createProduct } from '../api/products';
 import { getErrorMessage } from '../api/errors';
@@ -7,6 +7,7 @@ import { getErrorMessage } from '../api/errors';
 export const CreateProductScreen = () => {
   const [name, setName] = useState('');
   const [sku, setSku] = useState('');
+  const [photoUrl, setPhotoUrl] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async () => {
@@ -18,10 +19,16 @@ export const CreateProductScreen = () => {
 
     try {
       setSubmitting(true);
-      await createProduct({ name: trimmedName, sku: sku.trim() || undefined });
+      const trimmedPhotoUrl = photoUrl.trim();
+      await createProduct({
+        name: trimmedName,
+        sku: sku.trim() || undefined,
+        photoUrl: trimmedPhotoUrl.length ? trimmedPhotoUrl : undefined,
+      });
       Alert.alert('Producto creado', 'El producto fue registrado satisfactoriamente');
       setName('');
       setSku('');
+      setPhotoUrl('');
     } catch (error) {
       Alert.alert('Error', getErrorMessage(error, 'No se pudo crear el producto'));
     } finally {
@@ -33,7 +40,10 @@ export const CreateProductScreen = () => {
     <SafeAreaView style={styles.container}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.form}>
-          <Text style={styles.title}>Alta de producto</Text>
+          <View style={styles.titleRow}>
+            <Image source={require('../../assets/icon.png')} style={styles.logo} />
+            <Text style={styles.title}>Alta de producto</Text>
+          </View>
           <Text style={styles.subtitle}>Registra nuevos modelos de sillas o mesas</Text>
 
           <View style={styles.field}>
@@ -57,6 +67,21 @@ export const CreateProductScreen = () => {
             />
           </View>
 
+          <View style={styles.field}>
+            <Text style={styles.label}>Foto (URL)</Text>
+            <TextInput
+              style={styles.input}
+              value={photoUrl}
+              onChangeText={setPhotoUrl}
+              placeholder="https://..."
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+            {photoUrl.trim().length ? (
+              <Image source={{ uri: photoUrl.trim() }} style={styles.photoPreview} />
+            ) : null}
+          </View>
+
           <Pressable style={[styles.button, submitting && styles.buttonDisabled]} onPress={handleSubmit} disabled={submitting}>
             <Text style={styles.buttonText}>{submitting ? 'Guardando...' : 'Crear producto'}</Text>
           </Pressable>
@@ -74,6 +99,15 @@ const styles = StyleSheet.create({
   },
   form: {
     marginTop: 32,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  logo: {
+    width: 45,
+    height: 45,
+    marginRight: 8,
   },
   title: {
     fontSize: 24,
@@ -98,6 +132,13 @@ const styles = StyleSheet.create({
     padding: 12,
     backgroundColor: '#fff',
   },
+  photoPreview: {
+    marginTop: 10,
+    width: 160,
+    height: 160,
+    borderRadius: 12,
+    backgroundColor: '#f3f4f6',
+  },
   button: {
     backgroundColor: '#2563eb',
     borderRadius: 10,
@@ -109,6 +150,7 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontWeight: '700',
     fontSize: 16,
+  },
   buttonDisabled: {
     opacity: 0.7,
   },

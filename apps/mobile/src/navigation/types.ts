@@ -4,10 +4,13 @@ export type RootStackParamList = {
     productId: string;
     productName: string;
   };
+  CreateProduct: undefined;
+  CreateMovement: undefined;
+  CreateRental: undefined;
 };
 
 export type TabParamList = {
   Dashboard: undefined;
-  NewProduct: undefined;
-  Movement: undefined;
+  Stock: undefined;
+  RentalsPanel: undefined;
 };

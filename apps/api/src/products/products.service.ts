@@ -1,4 +1,8 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma, Product } from '@prisma/client';
 import { ERROR_MESSAGES } from '../common/constants/messages';
 import { PrismaService } from '../prisma/prisma.service';
@@ -13,11 +17,13 @@ export class ProductsService {
   async create(dto: CreateProductDto): Promise<Product> {
     try {
       const normalizedSku = this.normalizeSku(dto.sku);
+      const normalizedPhotoUrl = this.normalizeOptionalText(dto.photoUrl);
       return await this.prisma.product.create({
         data: {
           name: dto.name.trim(),
           sku: normalizedSku ?? null,
           unit: dto.unit ?? ProductUnit.PIECE,
+          photoUrl: normalizedPhotoUrl ?? null,
           isActive: dto.isActive ?? true,
         },
       });
@@ -45,12 +51,14 @@ export class ProductsService {
   async update(id: string, dto: UpdateProductDto): Promise<Product> {
     try {
       const normalizedSku = this.normalizeSku(dto.sku);
+      const normalizedPhotoUrl = this.normalizeOptionalText(dto.photoUrl);
       return await this.prisma.product.update({
         where: { id },
         data: {
           name: dto.name?.trim(),
           sku: normalizedSku,
           unit: dto.unit,
+          photoUrl: normalizedPhotoUrl,
           isActive: dto.isActive,
         },
       });
@@ -73,6 +81,15 @@ export class ProductsService {
   }
 
   private normalizeSku(input?: string): string | null | undefined {
+    if (input === undefined) {
+      return undefined;
+    }
+
+    const trimmed = input.trim();
+    return trimmed.length ? trimmed : null;
+  }
+
+  private normalizeOptionalText(input?: string): string | null | undefined {
     if (input === undefined) {
       return undefined;
     }

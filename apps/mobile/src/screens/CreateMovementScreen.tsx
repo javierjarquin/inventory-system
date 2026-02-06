@@ -1,6 +1,6 @@
 import { useFocusEffect } from '@react-navigation/native';
 import React, { useCallback, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { createMovement } from '../api/movements';
 import { fetchProducts } from '../api/products';
@@ -80,7 +80,10 @@ export const CreateMovementScreen = () => {
     <SafeAreaView style={styles.container}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.scrollContent}>
-          <Text style={styles.title}>Movimientos</Text>
+          <View style={styles.titleRow}>
+            <Image source={require('../../assets/icon.png')} style={styles.logo} />
+            <Text style={styles.title}>Movimientos</Text>
+          </View>
           <Text style={styles.subtitle}>Asegura existencias correctas en tiempo real</Text>
 
           <ProductPicker
@@ -99,7 +102,9 @@ export const CreateMovementScreen = () => {
                 style={[styles.typePill, movementType === type && styles.typePillActive]}
                 onPress={() => setMovementType(type)}
               >
-                <Text style={[styles.typeText, movementType === type && styles.typeTextActive]}>{type}</Text>
+                <Text style={[styles.typeText, movementType === type && styles.typeTextActive]}>
+                  {type === 'IN' ? 'Entrada' : type === 'OUT' ? 'Salida' : 'Ajuste'}
+                  </Text>
               </Pressable>
             ))}
           </View>
@@ -149,16 +154,25 @@ export const CreateMovementScreen = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 16,
   },
   scrollContent: {
     paddingBottom: 24,
   },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 16,
+  },
+  logo: {
+    width: 45,
+    height: 45,
+    marginRight: 8,
+  },
   title: {
     fontSize: 24,
     fontWeight: '700',
-    marginTop: 16,
   },
   subtitle: {
     color: '#6b7280',

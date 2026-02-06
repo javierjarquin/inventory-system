@@ -8,6 +8,7 @@ export interface Product {
   name: string;
   sku?: string | null;
   unit: string;
+  photoUrl?: string | null;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -23,6 +24,31 @@ export interface InventoryMovement {
   reference?: string | null;
   notes?: string | null;
   createdAt: string;
+}
+
+export interface Rental {
+  id: string;
+  customerName: string;
+  customerAddress: string;
+  customerPhone: string;
+  rentalDate: string;
+  returnDate: string;
+  shippingAmount: number;
+  createdAt: string;
+  updatedAt: string;
+  items: RentalItem[];
+}
+
+export interface RentalItem {
+  id: string;
+  rentalId: string;
+  productId: string;
+  quantity: number;
+  itemAmount: number;
+  returnedAt?: string | null;
+  cancelledAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface StockRecord extends Product {

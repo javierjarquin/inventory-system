@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+} from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { buildResponse } from '../common/dto/api-response.dto';
 import { CreateProductDto } from './dto/create-product.dto';
@@ -27,7 +35,10 @@ export class ProductsController {
 
   @Patch(':id')
   @ApiOperation({ summary: 'Update a product' })
-  async update(@Param('id', new ParseUUIDPipe()) id: string, @Body() dto: UpdateProductDto) {
+  async update(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: UpdateProductDto,
+  ) {
     const product = await this.productsService.update(id, dto);
     return buildResponse(product);
   }

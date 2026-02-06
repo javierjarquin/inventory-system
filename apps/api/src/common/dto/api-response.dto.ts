@@ -5,7 +5,10 @@ export interface ApiResponse<T> {
   meta: Record<string, unknown>;
 }
 
-export const buildResponse = <T>(data: T, meta: Record<string, unknown> = META_EMPTY): ApiResponse<T> => ({
+export const buildResponse = <T>(
+  data: T,
+  meta: Record<string, unknown> = META_EMPTY,
+): ApiResponse<T> => ({
   data,
   meta,
 });
