@@ -8,6 +8,7 @@ export interface CreateRentalPayload {
   rentalDate: string;
   returnDate: string;
   shippingAmount: number;
+  packageId?: string;
   items: Array<{
     productId: string;
     quantity: number;

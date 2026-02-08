@@ -9,9 +9,11 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useAuth } from '../context/AuthContext';
 import { RootStackParamList, TabParamList } from '../navigation/types';
 
 type DashboardNavigation = CompositeNavigationProp<
@@ -27,6 +29,11 @@ type QuickAction = {
 
 export const MainDashboardScreen = () => {
   const navigation = useNavigation<DashboardNavigation>();
+  const { user, logout } = useAuth();
+
+  function handleLogout() {
+    logout();
+  }
 
   const actions: QuickAction[] = [
     {
@@ -43,6 +50,11 @@ export const MainDashboardScreen = () => {
       title: 'Rentas en curso',
       description: 'Gestiona entregas y futuras',
       onPress: () => navigation.navigate('RentalsPanel'),
+    },
+    {
+      title: 'Gestionar paquetes',
+      description: 'Administra los paquetes disponibles',
+      onPress: () => navigation.navigate('PackagesManagement'),
     },
     {
       title: 'Nuevo producto',
@@ -62,11 +74,17 @@ export const MainDashboardScreen = () => {
         <View style={styles.header}>
           <View style={styles.titleRow}>
             <Image source={require('../../assets/icon.png')} style={styles.logo} />
-            <View>
+            <View style={styles.titleText}>
               <Text style={styles.title}>Dashboard</Text>
               <Text style={styles.subtitle}>Accesos rápidos</Text>
             </View>
+            <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
+              <Text style={styles.logoutText}>Salir</Text>
+            </TouchableOpacity>
           </View>
+          {user && (
+            <Text style={styles.userGreeting}>Hola, {user.name}</Text>
+          )}
         </View>
 
         <View style={styles.grid}>
@@ -97,6 +115,27 @@ const styles = StyleSheet.create({
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
+  },
+  titleText: {
+    flex: 1,
+  },
+  userGreeting: {
+    color: '#6b7280',
+    fontSize: 13,
+    marginTop: 4,
+    marginLeft: 57,
+  },
+  logoutBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
+  },
+  logoutText: {
+    color: '#6b7280',
+    fontSize: 13,
+    fontWeight: '500',
   },
   logo: {
     width: 45,

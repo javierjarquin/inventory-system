@@ -4,6 +4,7 @@ import {
   IsArray,
   IsDateString,
   IsInt,
+  IsOptional,
   IsString,
   IsUUID,
   MaxLength,
@@ -49,6 +50,10 @@ export class CreateRentalDto {
   @IsInt()
   @Min(0)
   shippingAmount!: number;
+
+  @IsOptional()
+  @IsUUID()
+  packageId?: string;
 
   @IsArray()
   @ArrayMinSize(1)

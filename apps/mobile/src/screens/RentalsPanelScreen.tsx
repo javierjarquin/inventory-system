@@ -136,7 +136,7 @@ export const RentalsPanelScreen = () => {
   const renderItem = ({ item }: { item: RentalWithMeta }) => {
     const { rental, isFuture, isHistory, activeItems } = item;
     const productNames = rental.items.map((rentalItem) => getProductName(rentalItem.productId));
-    const summary = productNames.slice(0, 2).join(', ');
+    const summary = rental.package ? rental.package.name : productNames.slice(0, 2).join(', ');
     const extraCount = productNames.length - 2;
     const itemsTotal = rental.items.reduce((sum, line) => sum + line.itemAmount, 0);
     const totalAmount = itemsTotal + rental.shippingAmount;
@@ -145,7 +145,10 @@ export const RentalsPanelScreen = () => {
     return (
       <Pressable style={styles.card} onPress={() => setSelectedRental(rental)}>
         <View style={styles.cardHeader}>
-          <Text style={styles.cardTitle}>{summary}{extraCount > 0 ? ` +${extraCount}` : ''}</Text>
+          <View style={styles.cardTitleContainer}>
+            <Text style={styles.cardTitle}>{summary}{!rental.package && extraCount > 0 ? ` +${extraCount}` : ''}</Text>
+            {rental.package && <Text style={styles.packageBadge}>📦 Paquete</Text>}
+          </View>
           <Text style={[styles.badge, isHistory ? styles.badgeHistory : isFuture ? styles.badgeFuture : styles.badgeOngoing]}>
             {badgeLabel}
           </Text>
@@ -245,6 +248,17 @@ export const RentalsPanelScreen = () => {
 
                 <Text style={styles.modalLabel}>Dirección</Text>
                 <Text style={styles.modalValue}>{selectedRental.customerAddress}</Text>
+
+                {selectedRental.package && (
+                  <>
+                    <Text style={styles.modalLabel}>Paquete</Text>
+                    <View style={styles.packageInfo}>
+                      <Text style={styles.packageName}>📦 {selectedRental.package.name}</Text>
+                      <Text style={styles.packageDescription}>{selectedRental.package.description}</Text>
+                      <Text style={styles.packageCapacity}>👥 {selectedRental.package.capacity} personas</Text>
+                    </View>
+                  </>
+                )}
 
                 <View style={styles.modalRow}>
                   <View style={styles.modalColumn}>
@@ -389,10 +403,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 6,
   },
+  cardTitleContainer: {
+    flex: 1,
+    marginRight: 8,
+  },
   cardTitle: {
     fontSize: 16,
     fontWeight: '700',
     color: '#111827',
+  },
+  packageBadge: {
+    fontSize: 11,
+    color: '#0f766e',
+    fontWeight: '600',
+    marginTop: 2,
   },
   badge: {
     paddingVertical: 2,
@@ -480,6 +504,30 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: '#111827',
     marginTop: 2,
+  },
+  packageInfo: {
+    backgroundColor: '#f0fdf4',
+    borderRadius: 8,
+    padding: 12,
+    marginTop: 4,
+    borderWidth: 1,
+    borderColor: '#bbf7d0',
+  },
+  packageName: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#166534',
+    marginBottom: 4,
+  },
+  packageDescription: {
+    fontSize: 13,
+    color: '#15803d',
+    marginBottom: 4,
+  },
+  packageCapacity: {
+    fontSize: 12,
+    color: '#16a34a',
+    fontWeight: '600',
   },
   modalSmall: {
     fontSize: 12,

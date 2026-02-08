@@ -1,4 +1,5 @@
 export type RootStackParamList = {
+  Login: undefined;
   Tabs: undefined;
   ProductMovements: {
     productId: string;
@@ -7,6 +8,10 @@ export type RootStackParamList = {
   CreateProduct: undefined;
   CreateMovement: undefined;
   CreateRental: undefined;
+  PackagesManagement: undefined;
+  PackageForm: {
+    package?: import('../api/types').Package;
+  };
 };
 
 export type TabParamList = {

@@ -1,12 +1,16 @@
 import React from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, StyleSheet, Text, View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { useAuth } from '../context/AuthContext';
 import { CreateMovementScreen } from '../screens/CreateMovementScreen';
 import { CreateProductScreen } from '../screens/CreateProductScreen';
 import { CreateRentalScreen } from '../screens/CreateRentalScreen';
+import { LoginScreen } from '../screens/LoginScreen';
 import { MainDashboardScreen } from '../screens/MainDashboardScreen';
+import { PackageFormScreen } from '../screens/PackageFormScreen';
+import { PackagesManagementScreen } from '../screens/PackagesManagementScreen';
 import { ProductMovementsScreen } from '../screens/ProductMovementsScreen';
 import { RentalsPanelScreen } from '../screens/RentalsPanelScreen';
 import { StockDashboardScreen } from '../screens/StockDashboardScreen';
@@ -48,26 +52,58 @@ const TabsNavigator = () => (
   </Tab.Navigator>
 );
 
-export const AppNavigator = () => (
-  <NavigationContainer>
-    <RootStack.Navigator>
-      <RootStack.Screen name="Tabs" component={TabsNavigator} options={{ headerShown: false }} />
-      <RootStack.Screen name="CreateProduct" component={CreateProductScreen} options={{ title: 'Nuevo producto' }} />
-      <RootStack.Screen name="CreateMovement" component={CreateMovementScreen} options={{ title: 'Movimiento' }} />
-      <RootStack.Screen name="CreateRental" component={CreateRentalScreen} options={{ title: 'Nueva renta' }} />
-      <RootStack.Screen
-        name="ProductMovements"
-        component={ProductMovementsScreen}
-        options={({ route }) => ({
-          title: route.params.productName,
-          headerTitle: () => <HeaderTitle title={route.params.productName} />,
-        })}
-      />
-    </RootStack.Navigator>
-  </NavigationContainer>
-);
+export const AppNavigator = () => {
+  const { token, isLoading } = useAuth();
+
+  if (isLoading) {
+    return (
+      <View style={styles.loading}>
+        <ActivityIndicator size="large" color="#2563eb" />
+      </View>
+    );
+  }
+
+  return (
+    <NavigationContainer>
+      <RootStack.Navigator>
+        {token ? (
+          <>
+            <RootStack.Screen name="Tabs" component={TabsNavigator} options={{ headerShown: false }} />
+            <RootStack.Screen name="CreateProduct" component={CreateProductScreen} options={{ title: 'Nuevo producto' }} />
+            <RootStack.Screen name="CreateMovement" component={CreateMovementScreen} options={{ title: 'Movimiento' }} />
+            <RootStack.Screen name="CreateRental" component={CreateRentalScreen} options={{ title: 'Nueva renta' }} />
+            <RootStack.Screen name="PackagesManagement" component={PackagesManagementScreen} options={{ title: 'Gestión de Paquetes' }} />
+            <RootStack.Screen
+              name="PackageForm"
+              component={PackageFormScreen}
+              options={({ route }) => ({
+                title: route.params?.package ? 'Editar Paquete' : 'Nuevo Paquete',
+              })}
+            />
+            <RootStack.Screen
+              name="ProductMovements"
+              component={ProductMovementsScreen}
+              options={({ route }) => ({
+                title: route.params.productName,
+                headerTitle: () => <HeaderTitle title={route.params.productName} />,
+              })}
+            />
+          </>
+        ) : (
+          <RootStack.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />
+        )}
+      </RootStack.Navigator>
+    </NavigationContainer>
+  );
+};
 
 const styles = StyleSheet.create({
+  loading: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#f3f4f6',
+  },
   headerTitle: {
     flexDirection: 'row',
     alignItems: 'center',

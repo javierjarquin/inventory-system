@@ -155,24 +155,54 @@ El archivo `apps/mobile/eas.json` ya está configurado:
 Crea `apps/mobile/.env`:
 ```bash
 # Reemplaza con tu URL de Railway/Render
-EXPO_PUBLIC_API_URL=https://inventory-system-production.up.railway.app/api/v1
+EXPO_PUBLIC_API_URL=https://api-production-aeb5.up.railway.app/api/v1
 ```
 
-### 4.3 Hacer login en EAS
+### 4.3 Instalar EAS CLI
+Si no tienes `eas-cli` instalado globalmente:
+```bash
+# Si no tienes permisos globales, configura un directorio local
+npm config set prefix ~/.npm-global
+npm install -g eas-cli
+
+# Agrega al PATH (también puedes agregarlo a ~/.bashrc o ~/.zshrc)
+export PATH="$HOME/.npm-global/bin:$PATH"
+```
+
+### 4.4 Hacer login en EAS
 ```bash
 eas login
 ```
 
-### 4.4 Construir APK
+### 4.5 Inicializar proyecto EAS
+Si el proyecto no tiene `projectId` en `app.json`, vincúlalo:
+```bash
+cd apps/mobile
+eas init
+```
+
+Esto agrega automáticamente `extra.eas.projectId` y `owner` en `app.json`.
+
+### 4.6 Agregar android.package en app.json
+Asegúrate de que `app.json` tenga el campo `android.package`:
+```json
+"android": {
+  "package": "com.jcjavier.mobile",
+  ...
+}
+```
+
+### 4.7 Construir APK
 Desde `apps/mobile`:
 ```bash
 cd apps/mobile
 eas build -p android --profile preview
 ```
 
+Te pedirá confirmar la creación del Keystore Android (acepta con Enter).
 El proceso toma ~10-15 minutos. Al terminar, recibirás un link para descargar el APK.
 
-### 4.5 Distribuir el APK
+### 4.8 Distribuir el APK
 Opciones:
 - **Expo Updates**: Publica updates OTA sin rebuild
 - **Google Play**: Sube el APK a Play Console (requiere AAB, no APK)

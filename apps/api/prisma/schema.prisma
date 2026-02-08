@@ -13,17 +13,29 @@ enum MovementType {
   ADJUST
 }
 
+model User {
+  id           String   @id @default(uuid())
+  name         String
+  username     String   @unique
+  email        String   @unique
+  phone        String
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
 model Product {
-  id        String               @id @default(uuid())
-  name      String
-  sku       String?              @unique
-  unit      String               @default("PIECE")
-  photoUrl  String?              @db.Text
-  isActive  Boolean              @default(true)
-  createdAt DateTime             @default(now())
-  updatedAt DateTime             @updatedAt
-  movements InventoryMovement[]
-  rentalItems RentalItem[]
+  id           String               @id @default(uuid())
+  name         String
+  sku          String?              @unique
+  unit         String               @default("PIECE")
+  photoUrl     String?              @db.Text
+  isActive     Boolean              @default(true)
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+  movements    InventoryMovement[]
+  rentalItems  RentalItem[]
+  packageItems PackageItem[]
 }
 
 model Rental {
@@ -34,12 +46,15 @@ model Rental {
   rentalDate      DateTime
   returnDate      DateTime
   shippingAmount  Int      @default(0)
+  packageId       String?
+  package         Package? @relation(fields: [packageId], references: [id])
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
   items           RentalItem[]
 
   @@index([rentalDate])
   @@index([returnDate])
+  @@index([packageId])
 }
 
 model RentalItem {
@@ -72,4 +87,33 @@ model InventoryMovement {
   @@index([productId])
   @@index([type])
   @@index([createdAt])
+}
+
+model Package {
+  id          String        @id @default(uuid())
+  name        String
+  description String?
+  price       Int
+  capacity    Int
+  isActive    Boolean       @default(true)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  items       PackageItem[]
+  rentals     Rental[]
+
+  @@index([isActive])
+}
+
+model PackageItem {
+  id        String   @id @default(uuid())
+  packageId String
+  package   Package  @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id])
+  quantity  Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([packageId])
+  @@index([productId])
 }

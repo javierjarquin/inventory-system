@@ -13,9 +13,12 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { fetchProducts } from '../api/products';
+import { fetchPackages } from '../api/packages';
 import { createRental } from '../api/rentals';
-import { Product } from '../api/types';
+import { fetchStock } from '../api/stock';
+import { Package, StockRecord } from '../api/types';
+import { DateInput } from '../components/DateInput';
+import { PackagePicker } from '../components/PackagePicker';
 import { ProductPicker } from '../components/ProductPicker';
 import { getErrorMessage } from '../api/errors';
 
@@ -26,7 +29,9 @@ type DraftItem = {
 };
 
 export const CreateRentalScreen = () => {
-  const [products, setProducts] = useState<Product[]>([]);
+  const [packages, setPackages] = useState<Package[]>([]);
+  const [selectedPackageId, setSelectedPackageId] = useState<string>('');
+  const [products, setProducts] = useState<StockRecord[]>([]);
   const [productId, setProductId] = useState<string>('');
   const [itemQuantity, setItemQuantity] = useState('');
   const [itemAmount, setItemAmount] = useState('');
@@ -41,11 +46,12 @@ export const CreateRentalScreen = () => {
   const [submitting, setSubmitting] = useState(false);
 
   const productMap = useMemo(() => new Map(products.map((product) => [product.id, product])), [products]);
+  const selectedProduct = useMemo(() => productMap.get(productId), [productMap, productId]);
 
   const loadProducts = useCallback(async () => {
     try {
       setLoadingProducts(true);
-      const data = await fetchProducts();
+      const data = await fetchStock();
       setProducts(data.filter((product) => product.isActive));
     } catch (error) {
       Alert.alert('Error', getErrorMessage(error, 'No se pudieron cargar los productos activos'));
@@ -54,10 +60,45 @@ export const CreateRentalScreen = () => {
     }
   }, []);
 
+  const loadPackages = useCallback(async () => {
+    try {
+      const data = await fetchPackages();
+      setPackages(data);
+    } catch (error) {
+      Alert.alert('Error', getErrorMessage(error, 'No se pudieron cargar los paquetes'));
+    }
+  }, []);
+
+  const handlePackageSelect = useCallback(
+    (packageId: string) => {
+      const pkg = packages.find((p) => p.id === packageId);
+      if (!pkg) return;
+
+      setSelectedPackageId(packageId);
+
+      // Auto-llenar items con los productos del paquete
+      const newItems: DraftItem[] = pkg.items.map((item) => ({
+        productId: item.productId,
+        quantity: item.quantity,
+        itemAmount: 0, // El usuario puede ajustar después
+      }));
+
+      setItems(newItems);
+
+      // Sugerir el precio del paquete como monto total
+      Alert.alert(
+        'Paquete seleccionado',
+        `Se agregaron los productos del "${pkg.name}". Precio sugerido: $${pkg.price}. Puedes ajustar los montos individuales.`,
+      );
+    },
+    [packages],
+  );
+
   useFocusEffect(
     useCallback(() => {
       loadProducts();
-    }, [loadProducts]),
+      loadPackages();
+    }, [loadProducts, loadPackages]),
   );
 
   const handleAddItem = () => {
@@ -169,10 +210,12 @@ export const CreateRentalScreen = () => {
         rentalDate: trimmedRentalDate,
         returnDate: trimmedReturnDate,
         shippingAmount: parsedShipping,
+        packageId: selectedPackageId || undefined,
         items,
       });
 
       Alert.alert('Renta registrada', 'La renta fue guardada correctamente');
+      setSelectedPackageId('');
       setItems([]);
       setProductId('');
       setItemQuantity('');
@@ -200,7 +243,19 @@ export const CreateRentalScreen = () => {
           </View>
           <Text style={styles.subtitle}>Registra una nueva renta</Text>
 
-          <Text style={styles.sectionTitle}>Productos</Text>
+          {packages.length > 0 && (
+            <>
+              <Text style={styles.sectionTitle}>Paquetes</Text>
+              <Text style={styles.sectionSubtitle}>Selecciona un paquete predefinido o agrega productos individuales</Text>
+              <PackagePicker
+                packages={packages}
+                selectedId={selectedPackageId}
+                onSelect={handlePackageSelect}
+              />
+            </>
+          )}
+
+          <Text style={styles.sectionTitle}>Productos individuales</Text>
           <ProductPicker
             products={products}
             value={productId}
@@ -208,6 +263,15 @@ export const CreateRentalScreen = () => {
             placeholder={loadingProducts ? 'Cargando...' : 'Selecciona un producto'}
             onChange={setProductId}
           />
+
+          {selectedProduct && (
+            <View style={styles.stockIndicator}>
+              <Text style={styles.stockLabel}>Stock disponible:</Text>
+              <Text style={[styles.stockValue, selectedProduct.stock === 0 && styles.stockZero]}>
+                {selectedProduct.stock} {selectedProduct.unit}
+              </Text>
+            </View>
+          )}
 
           <View style={styles.field}>
             <Text style={styles.label}>Cantidad</Text>
@@ -308,27 +372,18 @@ export const CreateRentalScreen = () => {
             />
           </View>
 
-          <View style={styles.field}>
-            <Text style={styles.label}>Fecha de renta</Text>
-            <TextInput
-              style={styles.input}
-              value={rentalDate}
-              onChangeText={setRentalDate}
-              placeholder="YYYY-MM-DD"
-              autoCapitalize="none"
-            />
-          </View>
+          <DateInput
+            label="Fecha de renta"
+            value={rentalDate}
+            onChange={setRentalDate}
+          />
 
-          <View style={styles.field}>
-            <Text style={styles.label}>Fecha de entrega</Text>
-            <TextInput
-              style={styles.input}
-              value={returnDate}
-              onChangeText={setReturnDate}
-              placeholder="YYYY-MM-DD"
-              autoCapitalize="none"
-            />
-          </View>
+          <DateInput
+            label="Fecha de entrega"
+            value={returnDate}
+            onChange={setReturnDate}
+            minDate={rentalDate}
+          />
 
           <Pressable style={[styles.button, submitting && styles.buttonDisabled]} onPress={handleSubmit} disabled={submitting}>
             <Text style={styles.buttonText}>{submitting ? 'Guardando...' : 'Registrar renta'}</Text>
@@ -371,6 +426,35 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     marginBottom: 8,
     color: '#111827',
+  },
+  sectionSubtitle: {
+    fontSize: 13,
+    color: '#6b7280',
+    marginBottom: 12,
+  },
+  stockIndicator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f0fdf4',
+    borderWidth: 1,
+    borderColor: '#bbf7d0',
+    borderRadius: 8,
+    padding: 12,
+    marginBottom: 16,
+  },
+  stockLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#166534',
+    marginRight: 8,
+  },
+  stockValue: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#16a34a',
+  },
+  stockZero: {
+    color: '#dc2626',
   },
   field: {
     marginBottom: 16,

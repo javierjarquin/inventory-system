@@ -11,8 +11,8 @@ import { StockService } from '../stock/stock.service';
 import { CreateRentalDto } from './dto/create-rental.dto';
 import { ListRentalsDto } from './dto/list-rentals.dto';
 
-const INVALID_RENTAL_DATES = 'Invalid rental dates';
-const RETURN_BEFORE_RENTAL = 'Return date must be after rental date';
+const INVALID_RENTAL_DATES = 'Fechas de renta inválidas';
+const RETURN_BEFORE_RENTAL = 'La fecha de entrega debe ser posterior a la fecha de renta';
 
 type RentalWithItems = Prisma.RentalGetPayload<{ include: { items: true } }>;
 
@@ -39,13 +39,14 @@ export class RentalsService {
       const productIds = Array.from(new Set(dto.items.map((item) => item.productId)));
       const products = await tx.product.findMany({
         where: { id: { in: productIds } },
-        select: { id: true },
+        select: { id: true, name: true },
       });
 
       if (products.length !== productIds.length) {
         throw new NotFoundException(ERROR_MESSAGES.PRODUCT_NOT_FOUND);
       }
 
+      const productMap = new Map(products.map((p) => [p.id, p.name]));
       const quantityByProduct = new Map<string, number>();
       dto.items.forEach((item) => {
         const current = quantityByProduct.get(item.productId) ?? 0;
@@ -56,7 +57,10 @@ export class RentalsService {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${productId}))`;
         const currentStock = await this.stockService.getStockValue(productId, tx);
         if (currentStock < totalQuantity) {
-          throw new ConflictException(ERROR_MESSAGES.INSUFFICIENT_STOCK);
+          const productName = productMap.get(productId) ?? 'Producto';
+          throw new ConflictException(
+            `Stock insuficiente para "${productName}". Disponible: ${currentStock}, Solicitado: ${totalQuantity}`,
+          );
         }
       }
 
@@ -68,6 +72,7 @@ export class RentalsService {
           rentalDate,
           returnDate,
           shippingAmount: dto.shippingAmount ?? 0,
+          packageId: dto.packageId ?? null,
         },
       });
 
@@ -115,7 +120,18 @@ export class RentalsService {
     const [items, total] = await this.prisma.$transaction([
       this.prisma.rental.findMany({
         where,
-        include: { items: true },
+        include: {
+          items: true,
+          package: {
+            include: {
+              items: {
+                include: {
+                  product: true,
+                },
+              },
+            },
+          },
+        },
         orderBy: { rentalDate: 'desc' },
         skip: dto.offset,
         take: dto.limit,
