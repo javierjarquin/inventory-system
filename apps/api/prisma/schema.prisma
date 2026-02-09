@@ -13,6 +13,20 @@ enum MovementType {
   ADJUST
 }
 
+enum PaymentMethod {
+  CASH
+  TRANSFER
+  CARD
+  DEPOSIT
+  PENDING
+}
+
+enum DepositStatus {
+  HELD
+  RETURNED
+  DEDUCTED
+}
+
 model User {
   id           String   @id @default(uuid())
   name         String
@@ -48,9 +62,17 @@ model Rental {
   shippingAmount  Int      @default(0)
   packageId       String?
   package         Package? @relation(fields: [packageId], references: [id])
+
+  // Campos de depósito de garantía
+  depositAmount           Int            @default(0)
+  depositStatus           DepositStatus?
+  depositDeductionReason  String?
+  depositReturnedAt       DateTime?
+
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
   items           RentalItem[]
+  payments        Payment[]
 
   @@index([rentalDate])
   @@index([returnDate])
@@ -116,4 +138,18 @@ model PackageItem {
 
   @@index([packageId])
   @@index([productId])
+}
+
+model Payment {
+  id            String        @id @default(uuid())
+  rentalId      String
+  rental        Rental        @relation(fields: [rentalId], references: [id], onDelete: Cascade)
+  amount        Int
+  paymentMethod PaymentMethod
+  notes         String?
+  createdAt     DateTime      @default(now())
+  createdBy     String?
+
+  @@index([rentalId])
+  @@index([createdAt])
 }

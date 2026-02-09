@@ -4,17 +4,35 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { MovementType, Prisma, RentalItem } from '@prisma/client';
+import { MovementType, Payment, Prisma, RentalItem } from '@prisma/client';
 import { ERROR_MESSAGES } from '../common/constants/messages';
 import { PrismaService } from '../prisma/prisma.service';
 import { StockService } from '../stock/stock.service';
+import { AddPaymentDto } from './dto/add-payment.dto';
 import { CreateRentalDto } from './dto/create-rental.dto';
+import { IncomeReportDto, IncomeReportResponse } from './dto/income-report.dto';
 import { ListRentalsDto } from './dto/list-rentals.dto';
+import { UpdateDepositDto } from './dto/update-deposit.dto';
 
 const INVALID_RENTAL_DATES = 'Fechas de renta inválidas';
 const RETURN_BEFORE_RENTAL = 'La fecha de entrega debe ser posterior a la fecha de renta';
 
 type RentalWithItems = Prisma.RentalGetPayload<{ include: { items: true } }>;
+type RentalWithPayments = Prisma.RentalGetPayload<{
+  include: {
+    items: true;
+    payments: true;
+    package: {
+      include: {
+        items: {
+          include: {
+            product: true;
+          };
+        };
+      };
+    };
+  };
+}>;
 
 @Injectable()
 export class RentalsService {
@@ -73,6 +91,8 @@ export class RentalsService {
           returnDate,
           shippingAmount: dto.shippingAmount ?? 0,
           packageId: dto.packageId ?? null,
+          depositAmount: dto.depositAmount ?? 0,
+          depositStatus: dto.depositAmount && dto.depositAmount > 0 ? 'HELD' : null,
         },
       });
 
@@ -99,7 +119,21 @@ export class RentalsService {
         });
       }
 
-      return { ...rental, items };
+      // Crear pago inicial si existe
+      const payments: Payment[] = [];
+      if (dto.initialPayment && dto.initialPayment.amount > 0) {
+        const payment = await tx.payment.create({
+          data: {
+            rentalId: rental.id,
+            amount: dto.initialPayment.amount,
+            paymentMethod: dto.initialPayment.paymentMethod,
+            notes: dto.initialPayment.notes ?? 'Pago inicial',
+          },
+        });
+        payments.push(payment);
+      }
+
+      return { ...rental, items, payments };
     });
   }
 
@@ -221,5 +255,147 @@ export class RentalsService {
 
       return updated;
     });
+  }
+
+  async addPayment(rentalId: string, dto: AddPaymentDto): Promise<Payment> {
+    return this.prisma.$transaction(async (tx) => {
+      const rental = await tx.rental.findUnique({
+        where: { id: rentalId },
+        include: { items: true, payments: true },
+      });
+
+      if (!rental) {
+        throw new NotFoundException(ERROR_MESSAGES.RENTAL_NOT_FOUND);
+      }
+
+      // Calcular totales
+      const totalAmount =
+        rental.items.reduce((sum, item) => sum + item.itemAmount, 0) +
+        rental.shippingAmount;
+      const totalPaid = rental.payments.reduce((sum, p) => sum + p.amount, 0);
+      const balance = totalAmount - totalPaid;
+
+      if (dto.amount > balance) {
+        throw new BadRequestException(
+          `El pago de $${dto.amount} excede el saldo pendiente de $${balance}`,
+        );
+      }
+
+      return await tx.payment.create({
+        data: {
+          rentalId,
+          amount: dto.amount,
+          paymentMethod: dto.paymentMethod,
+          notes: dto.notes,
+        },
+      });
+    });
+  }
+
+  async updateDeposit(rentalId: string, dto: UpdateDepositDto) {
+    return this.prisma.$transaction(async (tx) => {
+      const rental = await tx.rental.findUnique({ where: { id: rentalId } });
+
+      if (!rental) {
+        throw new NotFoundException(ERROR_MESSAGES.RENTAL_NOT_FOUND);
+      }
+
+      if (rental.depositAmount === 0) {
+        throw new BadRequestException('Esta renta no tiene depósito');
+      }
+
+      if (dto.status === 'DEDUCTED' && !dto.deductionReason) {
+        throw new BadRequestException(
+          'Debe proporcionar una razón para deducir el depósito',
+        );
+      }
+
+      return await tx.rental.update({
+        where: { id: rentalId },
+        data: {
+          depositStatus: dto.status,
+          depositDeductionReason:
+            dto.status === 'DEDUCTED' ? dto.deductionReason : null,
+          depositReturnedAt: dto.status === 'RETURNED' ? new Date() : null,
+        },
+      });
+    });
+  }
+
+  async getIncomeReport(dto: IncomeReportDto): Promise<IncomeReportResponse> {
+    const startDate = dto.startDate
+      ? new Date(dto.startDate)
+      : new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+    const endDate = dto.endDate ? new Date(dto.endDate) : new Date();
+
+    const rentals = await this.prisma.rental.findMany({
+      where: {
+        rentalDate: { gte: startDate, lte: endDate },
+      },
+      include: { items: true, payments: true },
+      orderBy: { rentalDate: 'desc' },
+    });
+
+    const rentalsData = rentals.map((rental) => {
+      const totalAmount =
+        rental.items.reduce((sum, item) => sum + item.itemAmount, 0) +
+        rental.shippingAmount;
+      const totalPaid = rental.payments.reduce((sum, p) => sum + p.amount, 0);
+      const balance = totalAmount - totalPaid;
+      const paymentStatus: 'PAID' | 'PARTIAL' | 'PENDING' =
+        balance === 0 ? 'PAID' : totalPaid > 0 ? 'PARTIAL' : 'PENDING';
+
+      return {
+        id: rental.id,
+        customerName: rental.customerName,
+        rentalDate: rental.rentalDate.toISOString(),
+        returnDate: rental.returnDate.toISOString(),
+        totalAmount,
+        totalPaid,
+        balance,
+        paymentStatus,
+        depositAmount: rental.depositAmount,
+        depositStatus: rental.depositStatus,
+      };
+    });
+
+    const totals = {
+      totalRentals: rentals.length,
+      totalRevenue: rentalsData.reduce((sum, r) => sum + r.totalAmount, 0),
+      totalCollected: rentalsData.reduce((sum, r) => sum + r.totalPaid, 0),
+      totalPending: rentalsData.reduce((sum, r) => sum + r.balance, 0),
+      totalDepositsHeld: rentals
+        .filter((r) => r.depositStatus === 'HELD')
+        .reduce((sum, r) => sum + r.depositAmount, 0),
+      totalDepositsReturned: rentals
+        .filter((r) => r.depositStatus === 'RETURNED')
+        .reduce((sum, r) => sum + r.depositAmount, 0),
+      totalDepositsDeducted: rentals
+        .filter((r) => r.depositStatus === 'DEDUCTED')
+        .reduce((sum, r) => sum + r.depositAmount, 0),
+    };
+
+    return {
+      period: { start: startDate.toISOString(), end: endDate.toISOString() },
+      totals,
+      rentals: rentalsData,
+    };
+  }
+
+  async getById(id: string): Promise<RentalWithPayments> {
+    const rental = await this.prisma.rental.findUnique({
+      where: { id },
+      include: {
+        items: true,
+        payments: { orderBy: { createdAt: 'desc' } },
+        package: { include: { items: { include: { product: true } } } },
+      },
+    });
+
+    if (!rental) {
+      throw new NotFoundException(ERROR_MESSAGES.RENTAL_NOT_FOUND);
+    }
+
+    return rental;
   }
 }

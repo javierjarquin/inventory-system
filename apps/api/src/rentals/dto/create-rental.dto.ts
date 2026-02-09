@@ -3,6 +3,7 @@ import {
   ArrayMinSize,
   IsArray,
   IsDateString,
+  IsEnum,
   IsInt,
   IsOptional,
   IsString,
@@ -11,6 +12,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { PaymentMethod } from '@prisma/client';
 
 export class CreateRentalItemDto {
   @IsUUID()
@@ -25,6 +27,21 @@ export class CreateRentalItemDto {
   @IsInt()
   @Min(0)
   itemAmount!: number;
+}
+
+export class CreatePaymentDto {
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  amount!: number;
+
+  @IsEnum(PaymentMethod)
+  paymentMethod!: PaymentMethod;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  notes?: string;
 }
 
 export class CreateRentalDto {
@@ -60,4 +77,15 @@ export class CreateRentalDto {
   @ValidateNested({ each: true })
   @Type(() => CreateRentalItemDto)
   items!: CreateRentalItemDto[];
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  depositAmount?: number;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => CreatePaymentDto)
+  initialPayment?: CreatePaymentDto;
 }
