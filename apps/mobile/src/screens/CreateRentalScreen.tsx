@@ -16,7 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { fetchPackages } from '../api/packages';
 import { createRental } from '../api/rentals';
 import { fetchStock } from '../api/stock';
-import { Package, StockRecord } from '../api/types';
+import { Package, PaymentMethod, StockRecord } from '../api/types';
 import { DateInput } from '../components/DateInput';
 import { PackagePicker } from '../components/PackagePicker';
 import { ProductPicker } from '../components/ProductPicker';
@@ -42,6 +42,10 @@ export const CreateRentalScreen = () => {
   const [rentalDate, setRentalDate] = useState('');
   const [returnDate, setReturnDate] = useState('');
   const [shippingAmount, setShippingAmount] = useState('');
+  const [depositAmount, setDepositAmount] = useState('');
+  const [paymentAmount, setPaymentAmount] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH');
+  const [paymentNotes, setPaymentNotes] = useState('');
   const [loadingProducts, setLoadingProducts] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -147,6 +151,19 @@ export const CreateRentalScreen = () => {
   const shippingValue = Number.isFinite(parsedShipping) ? parsedShipping : 0;
   const totalAmount = itemsTotal + shippingValue;
 
+  const parsedDeposit = Math.trunc(Number(depositAmount));
+  const depositValue = Number.isFinite(parsedDeposit) && parsedDeposit > 0 ? parsedDeposit : 0;
+  const parsedPayment = Math.trunc(Number(paymentAmount));
+  const paymentValue = Number.isFinite(parsedPayment) && parsedPayment > 0 ? parsedPayment : 0;
+  const balance = totalAmount - paymentValue;
+
+  const PAYMENT_METHODS: { value: PaymentMethod; label: string }[] = [
+    { value: 'CASH', label: 'Efectivo' },
+    { value: 'TRANSFER', label: 'Transferencia' },
+    { value: 'CARD', label: 'Tarjeta' },
+    { value: 'DEPOSIT', label: 'Depósito' },
+  ];
+
   const handleSubmit = async () => {
     if (items.length === 0) {
       Alert.alert('Productos requeridos', 'Agrega al menos un producto');
@@ -212,6 +229,10 @@ export const CreateRentalScreen = () => {
         shippingAmount: parsedShipping,
         packageId: selectedPackageId || undefined,
         items,
+        depositAmount: depositValue || undefined,
+        initialPayment: paymentValue > 0
+          ? { amount: paymentValue, paymentMethod, notes: paymentNotes.trim() || undefined }
+          : undefined,
       });
 
       Alert.alert('Renta registrada', 'La renta fue guardada correctamente');
@@ -226,6 +247,10 @@ export const CreateRentalScreen = () => {
       setRentalDate('');
       setReturnDate('');
       setShippingAmount('');
+      setDepositAmount('');
+      setPaymentAmount('');
+      setPaymentMethod('CASH');
+      setPaymentNotes('');
     } catch (error) {
       Alert.alert('Error', getErrorMessage(error, 'No se pudo registrar la renta'));
     } finally {
@@ -337,6 +362,85 @@ export const CreateRentalScreen = () => {
           <View style={styles.totalRow}>
             <Text style={styles.totalLabel}>Total</Text>
             <Text style={styles.totalValue}>$ {totalAmount}</Text>
+          </View>
+
+          <Text style={styles.sectionTitle}>Pago</Text>
+          <Text style={styles.sectionSubtitle}>Configura el depósito de garantía y anticipo</Text>
+
+          <View style={styles.field}>
+            <Text style={styles.label}>Depósito de garantía</Text>
+            <TextInput
+              style={styles.input}
+              value={depositAmount}
+              onChangeText={setDepositAmount}
+              keyboardType="numeric"
+              placeholder="0 (opcional)"
+            />
+          </View>
+
+          <View style={styles.field}>
+            <Text style={styles.label}>Anticipo / Pago inicial</Text>
+            <TextInput
+              style={styles.input}
+              value={paymentAmount}
+              onChangeText={setPaymentAmount}
+              keyboardType="numeric"
+              placeholder="0 (opcional)"
+            />
+          </View>
+
+          {paymentValue > 0 && (
+            <>
+              <Text style={styles.label}>Método de pago</Text>
+              <View style={styles.methodRow}>
+                {PAYMENT_METHODS.map((m) => (
+                  <Pressable
+                    key={m.value}
+                    style={[styles.methodChip, paymentMethod === m.value && styles.methodChipActive]}
+                    onPress={() => setPaymentMethod(m.value)}
+                  >
+                    <Text style={[styles.methodChipText, paymentMethod === m.value && styles.methodChipTextActive]}>
+                      {m.label}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+
+              <View style={styles.field}>
+                <Text style={styles.label}>Notas del pago (opcional)</Text>
+                <TextInput
+                  style={styles.input}
+                  value={paymentNotes}
+                  onChangeText={setPaymentNotes}
+                  placeholder="Ej. Pagó con billete de 500"
+                />
+              </View>
+            </>
+          )}
+
+          <View style={styles.summaryBox}>
+            <View style={styles.summaryRow}>
+              <Text style={styles.summaryLabel}>Total de renta</Text>
+              <Text style={styles.summaryValue}>$ {totalAmount}</Text>
+            </View>
+            {depositValue > 0 && (
+              <View style={styles.summaryRow}>
+                <Text style={styles.summaryLabel}>Depósito de garantía</Text>
+                <Text style={styles.summaryValue}>$ {depositValue}</Text>
+              </View>
+            )}
+            {paymentValue > 0 && (
+              <View style={styles.summaryRow}>
+                <Text style={styles.summaryLabel}>Anticipo</Text>
+                <Text style={[styles.summaryValue, { color: '#16a34a' }]}>- $ {paymentValue}</Text>
+              </View>
+            )}
+            <View style={[styles.summaryRow, styles.summaryRowTotal]}>
+              <Text style={styles.summaryTotalLabel}>Saldo pendiente</Text>
+              <Text style={[styles.summaryTotalValue, balance <= 0 && { color: '#16a34a' }]}>
+                $ {Math.max(balance, 0)}
+              </Text>
+            </View>
           </View>
 
           <Text style={styles.sectionTitle}>Cliente</Text>
@@ -551,5 +655,71 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontWeight: '700',
     fontSize: 16,
+  },
+  methodRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 16,
+    marginTop: 6,
+  },
+  methodChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#d1d5db',
+    backgroundColor: '#fff',
+  },
+  methodChipActive: {
+    backgroundColor: '#0f766e',
+    borderColor: '#0f766e',
+  },
+  methodChipText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#374151',
+  },
+  methodChipTextActive: {
+    color: '#fff',
+  },
+  summaryBox: {
+    backgroundColor: '#f0fdf4',
+    borderWidth: 1,
+    borderColor: '#bbf7d0',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 20,
+  },
+  summaryRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 4,
+  },
+  summaryRowTotal: {
+    borderTopWidth: 1,
+    borderTopColor: '#86efac',
+    marginTop: 8,
+    paddingTop: 10,
+  },
+  summaryLabel: {
+    fontSize: 14,
+    color: '#374151',
+  },
+  summaryValue: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#111827',
+  },
+  summaryTotalLabel: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#111827',
+  },
+  summaryTotalValue: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#dc2626',
   },
 });

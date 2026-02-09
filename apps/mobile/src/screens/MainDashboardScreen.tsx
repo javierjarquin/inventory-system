@@ -52,6 +52,11 @@ export const MainDashboardScreen = () => {
       onPress: () => navigation.navigate('RentalsPanel'),
     },
     {
+      title: 'Ingresos',
+      description: 'Reporte de ingresos por periodo',
+      onPress: () => navigation.navigate('IncomeReport'),
+    },
+    {
       title: 'Gestionar paquetes',
       description: 'Administra los paquetes disponibles',
       onPress: () => navigation.navigate('PackagesManagement'),

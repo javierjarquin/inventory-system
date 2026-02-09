@@ -8,6 +8,7 @@ import {
   Modal,
   Pressable,
   RefreshControl,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -16,8 +17,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { fetchProducts } from '../api/products';
-import { cancelRentalItem, fetchRentals, markRentalItemReturned } from '../api/rentals';
-import { Product, Rental, RentalItem } from '../api/types';
+import { addPayment, cancelRentalItem, fetchRentals, markRentalItemReturned, updateDeposit } from '../api/rentals';
+import { DepositStatus, Payment, PaymentMethod, Product, Rental, RentalItem } from '../api/types';
 import { getErrorMessage } from '../api/errors';
 import { shareRentalPDF, shareToWhatsApp } from '../utils/pdfGenerator';
 
@@ -39,6 +40,40 @@ export const RentalsPanelScreen = () => {
   const [filter, setFilter] = useState<FilterType>('ongoing');
   const [query, setQuery] = useState('');
   const [selectedRental, setSelectedRental] = useState<Rental | null>(null);
+  const [showPaymentForm, setShowPaymentForm] = useState(false);
+  const [newPaymentAmount, setNewPaymentAmount] = useState('');
+  const [newPaymentMethod, setNewPaymentMethod] = useState<PaymentMethod>('CASH');
+  const [newPaymentNotes, setNewPaymentNotes] = useState('');
+  const [submittingPayment, setSubmittingPayment] = useState(false);
+
+  const PAYMENT_METHODS: { value: PaymentMethod; label: string }[] = [
+    { value: 'CASH', label: 'Efectivo' },
+    { value: 'TRANSFER', label: 'Transferencia' },
+    { value: 'CARD', label: 'Tarjeta' },
+    { value: 'DEPOSIT', label: 'Depósito' },
+  ];
+
+  const DEPOSIT_STATUS_LABELS: Record<DepositStatus, string> = {
+    HELD: 'Retenido',
+    RETURNED: 'Devuelto',
+    DEDUCTED: 'Deducido',
+  };
+
+  const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+    CASH: 'Efectivo',
+    TRANSFER: 'Transferencia',
+    CARD: 'Tarjeta',
+    DEPOSIT: 'Depósito',
+    PENDING: 'Pendiente',
+  };
+
+  const getRentalFinancials = (rental: Rental) => {
+    const totalAmount = rental.items.reduce((sum, item) => sum + item.itemAmount, 0) + rental.shippingAmount;
+    const totalPaid = (rental.payments ?? []).reduce((sum, p) => sum + p.amount, 0);
+    const balance = totalAmount - totalPaid;
+    const status: 'PAID' | 'PARTIAL' | 'PENDING' = balance === 0 ? 'PAID' : totalPaid > 0 ? 'PARTIAL' : 'PENDING';
+    return { totalAmount, totalPaid, balance, status };
+  };
 
   const loadData = useCallback(async () => {
     try {
@@ -131,6 +166,87 @@ export const RentalsPanelScreen = () => {
     }
   };
 
+  const handleAddPayment = async () => {
+    if (!selectedRental) return;
+    const amount = Math.trunc(Number(newPaymentAmount));
+    if (!Number.isFinite(amount) || amount <= 0) {
+      Alert.alert('Monto inválido', 'Ingresa un monto válido mayor a 0');
+      return;
+    }
+    try {
+      setSubmittingPayment(true);
+      await addPayment(selectedRental.id, {
+        amount,
+        paymentMethod: newPaymentMethod,
+        notes: newPaymentNotes.trim() || undefined,
+      });
+      setShowPaymentForm(false);
+      setNewPaymentAmount('');
+      setNewPaymentMethod('CASH');
+      setNewPaymentNotes('');
+      const [freshRentals] = await Promise.all([fetchRentals(), loadData()]);
+      const updated = freshRentals.find((r) => r.id === selectedRental.id);
+      if (updated) setSelectedRental(updated);
+      Alert.alert('Pago registrado', `Se registró un pago de $${amount}`);
+    } catch (err) {
+      Alert.alert('Error', getErrorMessage(err, 'No se pudo registrar el pago'));
+    } finally {
+      setSubmittingPayment(false);
+    }
+  };
+
+  const handleDepositAction = (action: DepositStatus) => {
+    if (!selectedRental) return;
+    if (action === 'DEDUCTED') {
+      Alert.prompt
+        ? Alert.prompt('Razón de deducción', 'Describe por qué se deduce el depósito', async (reason) => {
+            if (!reason?.trim()) return;
+            try {
+              await updateDeposit(selectedRental.id, { status: 'DEDUCTED', deductionReason: reason.trim() });
+              Alert.alert('Depósito deducido', 'El depósito fue marcado como deducido');
+              await loadData();
+              setSelectedRental(null);
+            } catch (err) {
+              Alert.alert('Error', getErrorMessage(err, 'No se pudo actualizar el depósito'));
+            }
+          })
+        : Alert.alert('Deducir depósito', '¿Deseas deducir el depósito de garantía?', [
+            { text: 'Cancelar', style: 'cancel' },
+            {
+              text: 'Deducir',
+              style: 'destructive',
+              onPress: async () => {
+                try {
+                  await updateDeposit(selectedRental.id, { status: 'DEDUCTED', deductionReason: 'Deducción por daños/faltantes' });
+                  Alert.alert('Depósito deducido', 'El depósito fue marcado como deducido');
+                  await loadData();
+                  setSelectedRental(null);
+                } catch (err) {
+                  Alert.alert('Error', getErrorMessage(err, 'No se pudo actualizar el depósito'));
+                }
+              },
+            },
+          ]);
+    } else {
+      Alert.alert('Devolver depósito', `¿Devolver el depósito de $${selectedRental.depositAmount}?`, [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Devolver',
+          onPress: async () => {
+            try {
+              await updateDeposit(selectedRental.id, { status: 'RETURNED' });
+              Alert.alert('Depósito devuelto', 'El depósito fue marcado como devuelto');
+              await loadData();
+              setSelectedRental(null);
+            } catch (err) {
+              Alert.alert('Error', getErrorMessage(err, 'No se pudo actualizar el depósito'));
+            }
+          },
+        },
+      ]);
+    }
+  };
+
   const handleGeneratePDF = async (rental: Rental) => {
     try {
       await shareRentalPDF(rental);
@@ -156,12 +272,12 @@ export const RentalsPanelScreen = () => {
     const productNames = rental.items.map((rentalItem) => getProductName(rentalItem.productId));
     const summary = rental.package ? rental.package.name : productNames.slice(0, 2).join(', ');
     const extraCount = productNames.length - 2;
-    const itemsTotal = rental.items.reduce((sum, line) => sum + line.itemAmount, 0);
-    const totalAmount = itemsTotal + rental.shippingAmount;
+    const { totalAmount, totalPaid, balance, status } = getRentalFinancials(rental);
     const badgeLabel = isHistory ? 'Concluida' : isFuture ? 'Futura' : 'En curso';
+    const paymentLabel = status === 'PAID' ? 'Pagado' : status === 'PARTIAL' ? 'Parcial' : 'Pendiente';
 
     return (
-      <Pressable style={styles.card} onPress={() => setSelectedRental(rental)}>
+      <Pressable style={styles.card} onPress={() => { setSelectedRental(rental); setShowPaymentForm(false); }}>
         <View style={styles.cardHeader}>
           <View style={styles.cardTitleContainer}>
             <Text style={styles.cardTitle}>{summary}{!rental.package && extraCount > 0 ? ` +${extraCount}` : ''}</Text>
@@ -182,6 +298,15 @@ export const RentalsPanelScreen = () => {
             {isHistory ? `Productos: ${rental.items.length}` : `Productos activos: ${activeItems.length}`}
           </Text>
           <Text style={styles.amount}>$ {totalAmount}</Text>
+        </View>
+        <View style={styles.row}>
+          <Text style={[
+            styles.paymentBadge,
+            status === 'PAID' ? styles.paymentPaid : status === 'PARTIAL' ? styles.paymentPartial : styles.paymentPending,
+          ]}>
+            {paymentLabel}
+          </Text>
+          {balance > 0 && <Text style={styles.balanceText}>Saldo: $ {balance}</Text>}
         </View>
         <Text style={styles.tapHint}>Toca para detalles</Text>
       </Pressable>
@@ -252,12 +377,12 @@ export const RentalsPanelScreen = () => {
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Detalle de renta</Text>
-              <Pressable onPress={() => setSelectedRental(null)}>
+              <Pressable onPress={() => { setSelectedRental(null); setShowPaymentForm(false); }}>
                 <Text style={styles.modalClose}>Cerrar</Text>
               </Pressable>
             </View>
             {selectedRental ? (
-              <View>
+              <ScrollView style={styles.modalScroll} showsVerticalScrollIndicator={false}>
                 <Text style={styles.modalLabel}>Cliente</Text>
                 <Text style={styles.modalValue}>{selectedRental.customerName}</Text>
 
@@ -320,18 +445,141 @@ export const RentalsPanelScreen = () => {
                   );
                 })}
 
-                <View style={styles.modalRow}>
-                  <View style={styles.modalColumn}>
-                    <Text style={styles.modalLabel}>Envío</Text>
-                    <Text style={styles.modalValue}>$ {selectedRental.shippingAmount}</Text>
+                {/* Resumen financiero */}
+                {(() => {
+                  const fin = getRentalFinancials(selectedRental);
+                  const statusLabel = fin.status === 'PAID' ? 'Pagado' : fin.status === 'PARTIAL' ? 'Parcial' : 'Pendiente';
+                  return (
+                    <View style={styles.financialBox}>
+                      <Text style={styles.financialTitle}>Resumen financiero</Text>
+                      <View style={styles.financialRow}>
+                        <Text style={styles.financialLabel}>Envío</Text>
+                        <Text style={styles.financialValue}>$ {selectedRental.shippingAmount}</Text>
+                      </View>
+                      <View style={styles.financialRow}>
+                        <Text style={styles.financialLabel}>Total</Text>
+                        <Text style={styles.financialValue}>$ {fin.totalAmount}</Text>
+                      </View>
+                      <View style={styles.financialRow}>
+                        <Text style={styles.financialLabel}>Pagado</Text>
+                        <Text style={[styles.financialValue, { color: '#16a34a' }]}>$ {fin.totalPaid}</Text>
+                      </View>
+                      <View style={[styles.financialRow, styles.financialRowTotal]}>
+                        <Text style={styles.financialTotalLabel}>Saldo</Text>
+                        <Text style={[styles.financialTotalValue, fin.balance <= 0 && { color: '#16a34a' }]}>
+                          $ {Math.max(fin.balance, 0)}
+                        </Text>
+                      </View>
+                      <Text style={[
+                        styles.paymentStatusBadge,
+                        fin.status === 'PAID' ? styles.paymentPaid : fin.status === 'PARTIAL' ? styles.paymentPartial : styles.paymentPending,
+                      ]}>
+                        {statusLabel}
+                      </Text>
+                    </View>
+                  );
+                })()}
+
+                {/* Depósito de garantía */}
+                {selectedRental.depositAmount > 0 && (
+                  <View style={styles.depositBox}>
+                    <Text style={styles.depositTitle}>Depósito de garantía</Text>
+                    <View style={styles.financialRow}>
+                      <Text style={styles.financialLabel}>Monto</Text>
+                      <Text style={styles.financialValue}>$ {selectedRental.depositAmount}</Text>
+                    </View>
+                    <View style={styles.financialRow}>
+                      <Text style={styles.financialLabel}>Estado</Text>
+                      <Text style={styles.financialValue}>
+                        {selectedRental.depositStatus ? DEPOSIT_STATUS_LABELS[selectedRental.depositStatus] : 'Sin estado'}
+                      </Text>
+                    </View>
+                    {selectedRental.depositDeductionReason && (
+                      <Text style={styles.depositReason}>Razón: {selectedRental.depositDeductionReason}</Text>
+                    )}
+                    {selectedRental.depositStatus === 'HELD' && (
+                      <View style={styles.depositActions}>
+                        <Pressable style={styles.depositReturn} onPress={() => handleDepositAction('RETURNED')}>
+                          <Text style={styles.depositActionText}>Devolver</Text>
+                        </Pressable>
+                        <Pressable style={styles.depositDeduct} onPress={() => handleDepositAction('DEDUCTED')}>
+                          <Text style={styles.depositActionText}>Deducir</Text>
+                        </Pressable>
+                      </View>
+                    )}
                   </View>
-                  <View style={styles.modalColumn}>
-                    <Text style={styles.modalLabel}>Total</Text>
-                    <Text style={styles.modalValue}>
-                      $ {selectedRental.items.reduce((sum, line) => sum + line.itemAmount, 0) + selectedRental.shippingAmount}
-                    </Text>
+                )}
+
+                {/* Historial de pagos */}
+                {(selectedRental.payments ?? []).length > 0 && (
+                  <View style={styles.paymentsSection}>
+                    <Text style={styles.financialTitle}>Historial de pagos</Text>
+                    {(selectedRental.payments ?? []).map((payment) => (
+                      <View key={payment.id} style={styles.paymentRow}>
+                        <View>
+                          <Text style={styles.paymentAmount}>$ {payment.amount}</Text>
+                          <Text style={styles.paymentDetail}>
+                            {PAYMENT_METHOD_LABELS[payment.paymentMethod]} - {formatDate(payment.createdAt)}
+                          </Text>
+                          {payment.notes && <Text style={styles.paymentNotes}>{payment.notes}</Text>}
+                        </View>
+                      </View>
+                    ))}
                   </View>
-                </View>
+                )}
+
+                {/* Agregar pago */}
+                {getRentalFinancials(selectedRental).balance > 0 && (
+                  showPaymentForm ? (
+                    <View style={styles.addPaymentForm}>
+                      <Text style={styles.financialTitle}>Nuevo pago</Text>
+                      <TextInput
+                        style={styles.paymentInput}
+                        value={newPaymentAmount}
+                        onChangeText={setNewPaymentAmount}
+                        keyboardType="numeric"
+                        placeholder="Monto"
+                      />
+                      <View style={styles.methodRowModal}>
+                        {PAYMENT_METHODS.map((m) => (
+                          <Pressable
+                            key={m.value}
+                            style={[styles.methodChip, newPaymentMethod === m.value && styles.methodChipActive]}
+                            onPress={() => setNewPaymentMethod(m.value)}
+                          >
+                            <Text style={[styles.methodChipText, newPaymentMethod === m.value && styles.methodChipTextActive]}>
+                              {m.label}
+                            </Text>
+                          </Pressable>
+                        ))}
+                      </View>
+                      <TextInput
+                        style={styles.paymentInput}
+                        value={newPaymentNotes}
+                        onChangeText={setNewPaymentNotes}
+                        placeholder="Notas (opcional)"
+                      />
+                      <View style={styles.paymentFormActions}>
+                        <Pressable style={styles.paymentFormCancel} onPress={() => setShowPaymentForm(false)}>
+                          <Text style={styles.paymentFormCancelText}>Cancelar</Text>
+                        </Pressable>
+                        <Pressable
+                          style={[styles.paymentFormSubmit, submittingPayment && { opacity: 0.7 }]}
+                          onPress={handleAddPayment}
+                          disabled={submittingPayment}
+                        >
+                          <Text style={styles.paymentFormSubmitText}>
+                            {submittingPayment ? 'Guardando...' : 'Registrar pago'}
+                          </Text>
+                        </Pressable>
+                      </View>
+                    </View>
+                  ) : (
+                    <Pressable style={styles.addPaymentButton} onPress={() => setShowPaymentForm(true)}>
+                      <Text style={styles.addPaymentButtonText}>+ Agregar pago</Text>
+                    </Pressable>
+                  )
+                )}
 
                 {/* Botones de compartir */}
                 <View style={styles.shareButtons}>
@@ -340,7 +588,7 @@ export const RentalsPanelScreen = () => {
                     onPress={() => handleGeneratePDF(selectedRental)}
                     activeOpacity={0.7}
                   >
-                    <Text style={styles.shareButtonText}>📄 Generar PDF</Text>
+                    <Text style={styles.shareButtonText}>📄 PDF</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.shareButton, styles.whatsappButton]}
@@ -350,7 +598,7 @@ export const RentalsPanelScreen = () => {
                     <Text style={styles.shareButtonText}>💬 WhatsApp</Text>
                   </TouchableOpacity>
                 </View>
-              </View>
+              </ScrollView>
             ) : null}
           </View>
         </View>
@@ -623,6 +871,236 @@ const styles = StyleSheet.create({
     marginTop: 6,
     color: '#dc2626',
     fontWeight: '600',
+  },
+  modalScroll: {
+    maxHeight: 500,
+  },
+  paymentBadge: {
+    paddingVertical: 2,
+    paddingHorizontal: 8,
+    borderRadius: 9999,
+    fontSize: 11,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    overflow: 'hidden',
+  },
+  paymentPaid: {
+    backgroundColor: '#dcfce7',
+    color: '#16a34a',
+  },
+  paymentPartial: {
+    backgroundColor: '#fef3c7',
+    color: '#d97706',
+  },
+  paymentPending: {
+    backgroundColor: '#fee2e2',
+    color: '#dc2626',
+  },
+  balanceText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#dc2626',
+  },
+  financialBox: {
+    backgroundColor: '#f0fdf4',
+    borderWidth: 1,
+    borderColor: '#bbf7d0',
+    borderRadius: 12,
+    padding: 14,
+    marginTop: 14,
+  },
+  financialTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#111827',
+    marginBottom: 8,
+  },
+  financialRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 3,
+  },
+  financialRowTotal: {
+    borderTopWidth: 1,
+    borderTopColor: '#86efac',
+    marginTop: 6,
+    paddingTop: 8,
+  },
+  financialLabel: {
+    fontSize: 13,
+    color: '#374151',
+  },
+  financialValue: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#111827',
+  },
+  financialTotalLabel: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#111827',
+  },
+  financialTotalValue: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#dc2626',
+  },
+  paymentStatusBadge: {
+    alignSelf: 'flex-start',
+    paddingVertical: 3,
+    paddingHorizontal: 10,
+    borderRadius: 9999,
+    fontSize: 12,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    marginTop: 8,
+    overflow: 'hidden',
+  },
+  depositBox: {
+    backgroundColor: '#eff6ff',
+    borderWidth: 1,
+    borderColor: '#bfdbfe',
+    borderRadius: 12,
+    padding: 14,
+    marginTop: 12,
+  },
+  depositTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#1e40af',
+    marginBottom: 8,
+  },
+  depositReason: {
+    fontSize: 12,
+    color: '#6b7280',
+    marginTop: 4,
+    fontStyle: 'italic',
+  },
+  depositActions: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 10,
+  },
+  depositReturn: {
+    backgroundColor: '#16a34a',
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 8,
+  },
+  depositDeduct: {
+    backgroundColor: '#dc2626',
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 8,
+  },
+  depositActionText: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 13,
+  },
+  paymentsSection: {
+    marginTop: 12,
+  },
+  paymentRow: {
+    backgroundColor: '#f8fafc',
+    borderRadius: 8,
+    padding: 10,
+    marginBottom: 6,
+  },
+  paymentAmount: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#111827',
+  },
+  paymentDetail: {
+    fontSize: 12,
+    color: '#64748b',
+    marginTop: 2,
+  },
+  paymentNotes: {
+    fontSize: 12,
+    color: '#6b7280',
+    fontStyle: 'italic',
+    marginTop: 2,
+  },
+  addPaymentButton: {
+    backgroundColor: '#0f766e',
+    paddingVertical: 12,
+    borderRadius: 10,
+    alignItems: 'center',
+    marginTop: 12,
+  },
+  addPaymentButtonText: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 14,
+  },
+  addPaymentForm: {
+    backgroundColor: '#f8fafc',
+    borderRadius: 12,
+    padding: 14,
+    marginTop: 12,
+  },
+  paymentInput: {
+    borderWidth: 1,
+    borderColor: '#d1d5db',
+    borderRadius: 8,
+    padding: 10,
+    backgroundColor: '#fff',
+    marginBottom: 10,
+  },
+  methodRowModal: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: 10,
+  },
+  methodChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#d1d5db',
+    backgroundColor: '#fff',
+  },
+  methodChipActive: {
+    backgroundColor: '#0f766e',
+    borderColor: '#0f766e',
+  },
+  methodChipText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#374151',
+  },
+  methodChipTextActive: {
+    color: '#fff',
+  },
+  paymentFormActions: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  paymentFormCancel: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#d1d5db',
+    alignItems: 'center',
+  },
+  paymentFormCancelText: {
+    fontWeight: '600',
+    color: '#374151',
+  },
+  paymentFormSubmit: {
+    flex: 1,
+    backgroundColor: '#0f766e',
+    paddingVertical: 10,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  paymentFormSubmitText: {
+    color: '#fff',
+    fontWeight: '700',
   },
   shareButtons: {
     flexDirection: 'row',

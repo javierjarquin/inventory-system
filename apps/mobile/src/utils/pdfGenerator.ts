@@ -280,6 +280,41 @@ function generateRentalHTML(rental: Rental): string {
           </div>
         </div>
 
+        ${(() => {
+          const payments = rental.payments ?? [];
+          const totalPaid = payments.reduce((sum, p) => sum + p.amount, 0);
+          const balance = grandTotal - totalPaid;
+          const methodLabels: Record<string, string> = {
+            CASH: 'Efectivo', TRANSFER: 'Transferencia', CARD: 'Tarjeta',
+            DEPOSIT: 'Depósito', PENDING: 'Pendiente',
+          };
+          const depositLabels: Record<string, string> = {
+            HELD: 'Retenido', RETURNED: 'Devuelto', DEDUCTED: 'Deducido',
+          };
+
+          let paymentHTML = '';
+
+          if (rental.depositAmount > 0 || payments.length > 0) {
+            paymentHTML += '<div class="totals" style="margin-top: 20px;">';
+            paymentHTML += '<h3 class="section-title" style="margin-bottom: 12px;">Información de Pago</h3>';
+
+            if (rental.depositAmount > 0) {
+              paymentHTML += `<div class="total-row"><span>Depósito de garantía:</span><span>${formatCurrency(rental.depositAmount)} (${depositLabels[rental.depositStatus ?? ''] ?? 'Sin estado'})</span></div>`;
+            }
+
+            if (payments.length > 0) {
+              payments.forEach((p) => {
+                paymentHTML += `<div class="total-row"><span>${methodLabels[p.paymentMethod] ?? p.paymentMethod} - ${formatDate(p.createdAt)}${p.notes ? ' (' + p.notes + ')' : ''}:</span><span>${formatCurrency(p.amount)}</span></div>`;
+              });
+              paymentHTML += `<div class="total-row" style="font-weight: 600; border-top: 1px solid #e5e7eb; padding-top: 8px; margin-top: 8px;"><span>Total pagado:</span><span style="color: #16a34a;">${formatCurrency(totalPaid)}</span></div>`;
+              paymentHTML += `<div class="total-row" style="font-weight: 700; font-size: 16px;"><span>Saldo pendiente:</span><span style="color: ${balance <= 0 ? '#16a34a' : '#dc2626'};">${formatCurrency(Math.max(balance, 0))}</span></div>`;
+            }
+
+            paymentHTML += '</div>';
+          }
+          return paymentHTML;
+        })()}
+
         <!-- Footer -->
         <div class="footer">
           <p><strong>¡Gracias por tu preferencia!</strong></p>

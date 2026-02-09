@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import { CreateMovementScreen } from '../screens/CreateMovementScreen';
 import { CreateProductScreen } from '../screens/CreateProductScreen';
 import { CreateRentalScreen } from '../screens/CreateRentalScreen';
+import { IncomeReportScreen } from '../screens/IncomeReportScreen';
 import { LoginScreen } from '../screens/LoginScreen';
 import { MainDashboardScreen } from '../screens/MainDashboardScreen';
 import { PackageFormScreen } from '../screens/PackageFormScreen';
@@ -72,6 +73,7 @@ export const AppNavigator = () => {
             <RootStack.Screen name="CreateProduct" component={CreateProductScreen} options={{ title: 'Nuevo producto' }} />
             <RootStack.Screen name="CreateMovement" component={CreateMovementScreen} options={{ title: 'Movimiento' }} />
             <RootStack.Screen name="CreateRental" component={CreateRentalScreen} options={{ title: 'Nueva renta' }} />
+            <RootStack.Screen name="IncomeReport" component={IncomeReportScreen} options={{ title: 'Reporte de ingresos' }} />
             <RootStack.Screen name="PackagesManagement" component={PackagesManagementScreen} options={{ title: 'Gestión de Paquetes' }} />
             <RootStack.Screen
               name="PackageForm"

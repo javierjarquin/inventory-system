@@ -156,6 +156,7 @@ export class RentalsService {
         where,
         include: {
           items: true,
+          payments: { orderBy: { createdAt: 'desc' } },
           package: {
             include: {
               items: {

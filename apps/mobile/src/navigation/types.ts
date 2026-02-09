@@ -8,6 +8,7 @@ export type RootStackParamList = {
   CreateProduct: undefined;
   CreateMovement: undefined;
   CreateRental: undefined;
+  IncomeReport: undefined;
   PackagesManagement: undefined;
   PackageForm: {
     package?: import('../api/types').Package;
