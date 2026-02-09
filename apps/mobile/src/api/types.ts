@@ -16,6 +16,19 @@ export interface Product {
 
 export type MovementType = 'IN' | 'OUT' | 'ADJUST';
 
+export type PaymentMethod = 'CASH' | 'TRANSFER' | 'CARD' | 'DEPOSIT' | 'PENDING';
+export type DepositStatus = 'HELD' | 'RETURNED' | 'DEDUCTED';
+export type PaymentStatus = 'PAID' | 'PARTIAL' | 'PENDING';
+
+export interface Payment {
+  id: string;
+  rentalId: string;
+  amount: number;
+  paymentMethod: PaymentMethod;
+  notes?: string | null;
+  createdAt: string;
+}
+
 export interface InventoryMovement {
   id: string;
   productId: string;
@@ -36,9 +49,14 @@ export interface Rental {
   shippingAmount: number;
   packageId?: string | null;
   package?: Package | null;
+  depositAmount: number;
+  depositStatus?: DepositStatus | null;
+  depositDeductionReason?: string | null;
+  depositReturnedAt?: string | null;
   createdAt: string;
   updatedAt: string;
   items: RentalItem[];
+  payments?: Payment[];
 }
 
 export interface RentalItem {
@@ -90,4 +108,32 @@ export interface AuthUser {
   name: string;
   username: string;
   email: string;
+}
+
+export interface IncomeReport {
+  period: {
+    start: string;
+    end: string;
+  };
+  totals: {
+    totalRentals: number;
+    totalRevenue: number;
+    totalCollected: number;
+    totalPending: number;
+    totalDepositsHeld: number;
+    totalDepositsReturned: number;
+    totalDepositsDeducted: number;
+  };
+  rentals: Array<{
+    id: string;
+    customerName: string;
+    rentalDate: string;
+    returnDate: string;
+    totalAmount: number;
+    totalPaid: number;
+    balance: number;
+    paymentStatus: PaymentStatus;
+    depositAmount: number;
+    depositStatus: string | null;
+  }>;
 }
