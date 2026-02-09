@@ -12,12 +12,14 @@ import {
   Text,
   TextInput,
   View,
+  TouchableOpacity,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { fetchProducts } from '../api/products';
 import { cancelRentalItem, fetchRentals, markRentalItemReturned } from '../api/rentals';
 import { Product, Rental, RentalItem } from '../api/types';
 import { getErrorMessage } from '../api/errors';
+import { shareRentalPDF, shareToWhatsApp } from '../utils/pdfGenerator';
 
 type FilterType = 'ongoing' | 'future' | 'history';
 
@@ -126,6 +128,22 @@ export const RentalsPanelScreen = () => {
       Alert.alert('Renta cancelada', 'El producto fue cancelado');
     } catch (err) {
       Alert.alert('Error', getErrorMessage(err, 'No se pudo cancelar el producto'));
+    }
+  };
+
+  const handleGeneratePDF = async (rental: Rental) => {
+    try {
+      await shareRentalPDF(rental);
+    } catch (err) {
+      Alert.alert('Error', getErrorMessage(err, 'No se pudo generar el PDF'));
+    }
+  };
+
+  const handleShareWhatsApp = async (rental: Rental) => {
+    try {
+      await shareToWhatsApp(rental, rental.customerPhone);
+    } catch (err) {
+      Alert.alert('Error', getErrorMessage(err, 'No se pudo compartir por WhatsApp'));
     }
   };
 
@@ -313,6 +331,24 @@ export const RentalsPanelScreen = () => {
                       $ {selectedRental.items.reduce((sum, line) => sum + line.itemAmount, 0) + selectedRental.shippingAmount}
                     </Text>
                   </View>
+                </View>
+
+                {/* Botones de compartir */}
+                <View style={styles.shareButtons}>
+                  <TouchableOpacity
+                    style={[styles.shareButton, styles.pdfButton]}
+                    onPress={() => handleGeneratePDF(selectedRental)}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.shareButtonText}>📄 Generar PDF</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.shareButton, styles.whatsappButton]}
+                    onPress={() => handleShareWhatsApp(selectedRental)}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.shareButtonText}>💬 WhatsApp</Text>
+                  </TouchableOpacity>
                 </View>
               </View>
             ) : null}
@@ -587,5 +623,33 @@ const styles = StyleSheet.create({
     marginTop: 6,
     color: '#dc2626',
     fontWeight: '600',
+  },
+  shareButtons: {
+    flexDirection: 'row',
+    marginTop: 20,
+    gap: 12,
+  },
+  shareButton: {
+    flex: 1,
+    paddingVertical: 14,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
+  },
+  pdfButton: {
+    backgroundColor: '#dc2626',
+  },
+  whatsappButton: {
+    backgroundColor: '#25D366',
+  },
+  shareButtonText: {
+    color: '#ffffff',
+    fontWeight: '700',
+    fontSize: 15,
   },
 });
